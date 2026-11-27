@@ -1,6 +1,6 @@
-# Команда выдачи валюты/баланса.
+# Команда выдачи валюты/поинтов.
 # Доступные плейсхолдеры: %player%, %amount%
-money-reward-command: "eco give %player% %amount%"
+money-reward-command: "p give %player% %amount%"
 
 # Команда выдачи доната.
 # Доступные плейсхолдеры: %player%, %donate%
@@ -10,11 +10,22 @@ donate-reward-command: "lp user %player% parent add %donate%"
 # Если указан "SELF" или пусто — крутится тому, кто ввёл команду.
 default-donate-target: "SELF"
 
-# Открывать ли рулетку всем игрокам онлайн (false — только инициатору и целевому игроку)
-open-for-all-online: false
+# Список привилегий по умолчанию, если ввести просто /roulette start donate
+default-donates:
+  - dragon
+  - bull
+  - tiger
+  - bunyy
+  - rabbit
+  - pegas
+  - dadmin
+  - downer
 
-# Автозакрытие GUI после выдачи награды (в тиках, 20 тиков = 1 секунда)
-auto-close-delay-ticks: 50
+# Показывать рулетку на экране всем игрокам онлайн (ActionBar + Title/Subtitle)
+show-to-all-online: true
+
+# Отправлять ли бегущую строку рулетки также в чат всем игрокам
+broadcast-chat-steps: false
 
 # Множители сумм для рулетки валюты
 money-multipliers:
@@ -27,9 +38,8 @@ money-multipliers:
 
 messages:
   prefix: "§6[§eDonatRoulette§6] §f"
-  usage: "§cИспользование: §e/roulette start <ник> <сумма>§7, §e/roulette start donate <привилегии...>§7, §e/roulette reload§7, §e/roulette cancel"
+  usage: "§cИспользование: §e/roulette start <ник> <сумма>§7, §e/roulette start donate [привилегии...]§7, §e/roulette reload§7, §e/roulette cancel"
   invalid-amount: "§cСумма должна быть положительным числом."
-  no-donates: "§cУкажите хотя бы одну привилегию после donate."
   already-running: "§cРулетка уже запущена! Используйте §e/roulette cancel §cили дождитесь конца."
   cancelled: "§eТекущая рулетка отменена."
   not-running: "§cСейчас нет активной рулетки."

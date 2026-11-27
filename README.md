@@ -1,10 +1,12 @@
 # DonatRoulette (Purpur 1.21.11)
 
-Готовый Maven-проект плагина **DonatRoulette** для серверов **Purpur 1.21.11** (Java 21).
+Автор: **zrodisv**
+
+Плагин экранной рулетки (ActionBar + Title/Subtitle у всех игроков онлайн без открытия GUI-меню) для серверов **Purpur 1.21.11** (Java 21).
 
 ## Команды
-- `/roulette start <ник> <сумма>` — рулетка на валюту/баланс (например: `/roulette start riliks 1000`).
-- `/roulette start donate <ранг1> <ранг2> ...` — рулетка привилегий (например: `/roulette start donate dragon bull tiger bunyy rabbit pegas dadmin downer`).
+- `/roulette start <ник> <сумма>` — рулетка поинтов/валюты через команду из конфига (по умолчанию `p give %player% %amount%`), пример: `/roulette start riliks 100`.
+- `/roulette start donate` или `/roulette start donate <ранг1> <ранг2> ...` — рулетка привилегий.
 - `/roulette reload` — перезагрузить `config.yml`.
 - `/roulette cancel` — отменить активную рулетку.
 
@@ -12,4 +14,3 @@
 ```bash
 mvn clean package
 ```
-Готовый плагин появится в `target/DonatRoulette-1.1.0.jar`. Поместите его в папку `plugins/` сервера Purpur 1.21.11.

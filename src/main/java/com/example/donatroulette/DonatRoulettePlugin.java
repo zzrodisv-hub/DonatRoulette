@@ -14,7 +14,7 @@ public class DonatRoulettePlugin extends JavaPlugin {
             getCommand("roulette").setExecutor(commandHandler);
             getCommand("roulette").setTabCompleter(commandHandler);
         }
-        getLogger().info("DonatRoulette v" + getPluginMeta().getVersion() + " enabled!");
+        getLogger().info("DonatRoulette v" + getPluginMeta().getVersion() + " by zrodisv enabled!");
     }
 
     @Override

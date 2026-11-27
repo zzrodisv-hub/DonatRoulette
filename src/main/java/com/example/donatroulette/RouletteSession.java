@@ -3,31 +3,21 @@ package com.example.donatroulette;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.HandlerList;
-import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.text.DecimalFormat;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class RouletteSession implements Listener {
-
-    private static final int INVENTORY_SIZE = 54; // 6 рядов
-    private static final int CENTER_SLOT = 22;     // Центральный слот выигрыша (3-й ряд, 5-й слот)
+public class RouletteSession {
 
     private final DonatRoulettePlugin plugin;
     private final CommandSender initiator;
@@ -37,11 +27,9 @@ public class RouletteSession implements Listener {
     private final List<String> donatePool;
     private final List<String> tapeEntries;
 
-    private final Inventory inventory;
     private BukkitTask task;
-    private BukkitTask closeTask;
     private int step = 0;
-    private int totalSteps = 38;
+    private final int totalSteps = 38;
     private int tickInterval = 2;
     private int ticksSinceLastMove = 0;
     private boolean finished = false;
@@ -60,11 +48,6 @@ public class RouletteSession implements Listener {
         this.moneyAmount = moneyAmount;
         this.donatePool = donatePool;
         this.tapeEntries = buildTape();
-
-        Component title = donateMode
-                ? Component.text("DonatRoulette • Привилегии", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD)
-                : Component.text("DonatRoulette • Валюта", NamedTextColor.GOLD, TextDecoration.BOLD);
-        this.inventory = Bukkit.createInventory(null, INVENTORY_SIZE, title);
     }
 
     public static RouletteSession forMoney(DonatRoulettePlugin plugin,
@@ -108,25 +91,7 @@ public class RouletteSession implements Listener {
     }
 
     public void start() {
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-        decorateFrame();
-        renderTape(0);
-
-        boolean openForAll = plugin.getConfig().getBoolean("open-for-all-online", false);
-        if (openForAll) {
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                online.openInventory(inventory);
-            }
-        } else {
-            if (initiator instanceof Player player) {
-                player.openInventory(inventory);
-            }
-            Player targetPlayer = Bukkit.getPlayerExact(targetName);
-            if (targetPlayer != null && !targetPlayer.equals(initiator)) {
-                targetPlayer.openInventory(inventory);
-            }
-        }
-
+        renderScreenStep(0, false);
         this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -142,7 +107,7 @@ public class RouletteSession implements Listener {
         ticksSinceLastMove = 0;
 
         step++;
-        renderTape(step);
+        renderScreenStep(step, false);
         playTickSound();
 
         if (step > totalSteps - 6) {
@@ -158,96 +123,73 @@ public class RouletteSession implements Listener {
         }
     }
 
-    private void renderTape(int offset) {
-        for (int rel = -4; rel <= 4; rel++) {
-            int slot = CENTER_SLOT + rel;
-            int tapeIndex = Math.floorMod(offset + rel + 4, tapeEntries.size());
-            String label = tapeEntries.get(tapeIndex);
-            inventory.setItem(slot, createPrizeItem(label, rel == 0));
-        }
-    }
-
-    private ItemStack createPrizeItem(String value, boolean isCenter) {
-        Material mat;
-        Component title;
-        List<Component> lore = new ArrayList<>();
-
-        if (donateMode) {
-            mat = getDonateMaterial(value);
-            title = Component.text(value.toUpperCase(Locale.ROOT),
-                            isCenter ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA,
-                            TextDecoration.BOLD)
-                    .decoration(TextDecoration.ITALIC, false);
-            lore.add(Component.text("Привилегия", NamedTextColor.GRAY)
-                    .decoration(TextDecoration.ITALIC, false));
-            lore.add(Component.text("Игрок: " + targetName, NamedTextColor.YELLOW)
-                    .decoration(TextDecoration.ITALIC, false));
-        } else {
-            mat = Material.GOLD_INGOT;
-            title = Component.text("+" + value + " монет",
-                            isCenter ? NamedTextColor.GOLD : NamedTextColor.YELLOW,
-                            TextDecoration.BOLD)
-                    .decoration(TextDecoration.ITALIC, false);
-            lore.add(Component.text("Награда баланса", NamedTextColor.GRAY)
-                    .decoration(TextDecoration.ITALIC, false));
-            lore.add(Component.text("Игрок: " + targetName, NamedTextColor.AQUA)
-                    .decoration(TextDecoration.ITALIC, false));
+    private void renderScreenStep(int offset, boolean isFinal) {
+        List<String> visible = new ArrayList<>(5);
+        for (int rel = -2; rel <= 2; rel++) {
+            int idx = Math.floorMod(offset + rel, tapeEntries.size());
+            visible.add(formatItem(tapeEntries.get(idx), rel == 0));
         }
 
-        ItemStack item = new ItemStack(mat);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(title);
-            meta.lore(lore);
-            if (isCenter) {
-                meta.setEnchantmentGlintOverride(true);
+        String barText = "§7« " + visible.get(0) + " §7| " + visible.get(1) + " §7| "
+                + visible.get(2) + " §7| " + visible.get(3) + " §7| " + visible.get(4) + " §7»";
+
+        Component actionBar = Component.text(barText);
+        String currentCenterRaw = tapeEntries.get(Math.floorMod(offset, tapeEntries.size()));
+        String formattedCenter = donateMode
+                ? currentCenterRaw.toUpperCase(Locale.ROOT)
+                : "+" + currentCenterRaw;
+
+        Title.Times times = isFinal
+                ? Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(500))
+                : Title.Times.times(Duration.ZERO, Duration.ofMillis(450), Duration.ofMillis(100));
+
+        Title title = Title.title(
+                Component.text(formattedCenter,
+                        donateMode ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GOLD,
+                        TextDecoration.BOLD),
+                Component.text("Игрок: " + targetName, NamedTextColor.YELLOW),
+                times
+        );
+
+        boolean broadcastChat = plugin.getConfig().getBoolean("broadcast-chat-steps", false);
+        String prefix = color(plugin.getConfig().getString("messages.prefix", ""));
+
+        for (Player player : getRecipients()) {
+            player.sendActionBar(actionBar);
+            player.showTitle(title);
+            if (broadcastChat) {
+                player.sendMessage(prefix + barText);
             }
-            item.setItemMeta(meta);
         }
-        return item;
     }
 
-    private Material getDonateMaterial(String donateName) {
-        return switch (donateName.toLowerCase(Locale.ROOT)) {
-            case "dragon" -> Material.DRAGON_HEAD;
-            case "bull" -> Material.NETHERITE_INGOT;
-            case "tiger" -> Material.ORANGE_DYE;
-            case "bunyy", "rabbit" -> Material.RABBIT_FOOT;
-            case "pegas" -> Material.FEATHER;
-            case "dadmin" -> Material.COMMAND_BLOCK;
-            case "downer" -> Material.END_CRYSTAL;
-            default -> Material.AMETHYST_SHARD;
-        };
+    private String formatItem(String raw, boolean selected) {
+        String text = donateMode ? raw.toUpperCase(Locale.ROOT) : "+" + raw;
+        if (selected) {
+            return "§a§l[" + text + "§a§l]";
+        }
+        return "§f" + text;
     }
 
-    private void decorateFrame() {
-        ItemStack glass = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-        ItemMeta glassMeta = glass.getItemMeta();
-        if (glassMeta != null) {
-            glassMeta.displayName(Component.text(" "));
-            glass.setItemMeta(glassMeta);
+    private List<Player> getRecipients() {
+        boolean allOnline = plugin.getConfig().getBoolean("show-to-all-online", true);
+        if (allOnline) {
+            return new ArrayList<>(Bukkit.getOnlinePlayers());
         }
-
-        for (int i = 0; i < INVENTORY_SIZE; i++) {
-            inventory.setItem(i, glass);
+        List<Player> list = new ArrayList<>();
+        if (initiator instanceof Player p) {
+            list.add(p);
         }
-
-        ItemStack marker = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
-        ItemMeta markerMeta = marker.getItemMeta();
-        if (markerMeta != null) {
-            markerMeta.displayName(Component.text("▼ ВЫИГРЫШ ▼", NamedTextColor.GREEN, TextDecoration.BOLD)
-                    .decoration(TextDecoration.ITALIC, false));
-            marker.setItemMeta(markerMeta);
+        Player target = Bukkit.getPlayerExact(targetName);
+        if (target != null && !list.contains(target)) {
+            list.add(target);
         }
-        inventory.setItem(13, marker);
-        inventory.setItem(31, marker);
+        return list;
     }
 
     private void playTickSound() {
-        for (var viewer : new ArrayList<>(inventory.getViewers())) {
-            if (viewer instanceof Player player) {
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.3f);
-            }
+        for (Player player : getRecipients()) {
+            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.3f);
         }
     }
 
@@ -262,12 +204,11 @@ public class RouletteSession implements Listener {
             task = null;
         }
 
-        String winningValue = tapeEntries.get(Math.floorMod(step + 4, tapeEntries.size()));
+        String winningValue = tapeEntries.get(Math.floorMod(step, tapeEntries.size()));
+        renderScreenStep(step, true);
 
-        for (var viewer : new ArrayList<>(inventory.getViewers())) {
-            if (viewer instanceof Player player) {
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
-            }
+        for (Player player : getRecipients()) {
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         }
 
         String prefix = color(plugin.getConfig().getString("messages.prefix", ""));
@@ -283,7 +224,7 @@ public class RouletteSession implements Listener {
                     .replace("%donate%", winningValue);
             Bukkit.broadcast(Component.text(prefix + color(msg)));
         } else {
-            String cmdTemplate = plugin.getConfig().getString("money-reward-command", "eco give %player% %amount%");
+            String cmdTemplate = plugin.getConfig().getString("money-reward-command", "p give %player% %amount%");
             String finalCmd = cmdTemplate
                     .replace("%player%", targetName)
                     .replace("%amount%", winningValue);
@@ -295,15 +236,7 @@ public class RouletteSession implements Listener {
             Bukkit.broadcast(Component.text(prefix + color(msg)));
         }
 
-        int delay = Math.max(20, plugin.getConfig().getInt("auto-close-delay-ticks", 50));
-        this.closeTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (var viewer : new ArrayList<>(inventory.getViewers())) {
-                if (viewer instanceof Player player) {
-                    player.closeInventory();
-                }
-            }
-            cleanup();
-        }, delay);
+        cleanup();
     }
 
     public void cancel() {
@@ -313,40 +246,12 @@ public class RouletteSession implements Listener {
             task.cancel();
             task = null;
         }
-        if (closeTask != null) {
-            closeTask.cancel();
-            closeTask = null;
-        }
-        for (var viewer : new ArrayList<>(inventory.getViewers())) {
-            if (viewer instanceof Player player) {
-                player.closeInventory();
-            }
-        }
         cleanup();
     }
 
     private void cleanup() {
-        HandlerList.unregisterAll(this);
         if (plugin.getActiveSession() == this) {
             plugin.setActiveSession(null);
-        }
-    }
-
-    @EventHandler
-    public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getInventory().equals(inventory)) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getInventory().equals(inventory) && finished && inventory.getViewers().isEmpty()) {
-            if (closeTask != null) {
-                closeTask.cancel();
-                closeTask = null;
-            }
-            cleanup();
         }
     }
 

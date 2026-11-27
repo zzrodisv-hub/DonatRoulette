@@ -16,7 +16,7 @@ import java.util.Locale;
 
 public class RouletteCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> DEFAULT_DONATES = List.of(
+    private static final List<String> FALLBACK_DONATES = List.of(
             "dragon", "bull", "tiger", "bunyy", "rabbit", "pegas", "dadmin", "downer"
     );
 
@@ -57,7 +57,7 @@ public class RouletteCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (!args[0].equalsIgnoreCase("start") || args.length < 3) {
+        if (!args[0].equalsIgnoreCase("start") || args.length < 2) {
             sender.sendMessage(prefix + color(plugin.getConfig().getString("messages.usage", "")));
             return true;
         }
@@ -67,12 +67,14 @@ public class RouletteCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // Режим 1: /roulette start donate <rank1> <rank2> ...
+        // Режим 1: /roulette start donate [rank1] [rank2] ...
         if (args[1].equalsIgnoreCase("donate")) {
-            List<String> donates = new ArrayList<>(Arrays.asList(args).subList(2, args.length));
+            List<String> donates = args.length > 2
+                    ? new ArrayList<>(Arrays.asList(args).subList(2, args.length))
+                    : getConfiguredDonates();
+
             if (donates.isEmpty()) {
-                sender.sendMessage(prefix + color(plugin.getConfig().getString("messages.no-donates", "")));
-                return true;
+                donates = new ArrayList<>(FALLBACK_DONATES);
             }
 
             String targetName = resolveDonateTarget(sender);
@@ -112,6 +114,17 @@ public class RouletteCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private List<String> getConfiguredDonates() {
+        List<String> list = plugin.getConfig().getStringList("default-donates");
+        List<String> cleaned = new ArrayList<>();
+        for (String s : list) {
+            if (s != null && !s.isBlank()) {
+                cleaned.add(s.trim());
+            }
+        }
+        return cleaned;
+    }
+
     private String resolveDonateTarget(CommandSender sender) {
         String configured = plugin.getConfig().getString("default-donate-target", "SELF");
         if (configured == null || configured.isBlank() || configured.equalsIgnoreCase("SELF")) {
@@ -143,7 +156,11 @@ public class RouletteCommand implements CommandExecutor, TabCompleter {
             return filterPrefix(List.of("100", "500", "1000", "2500", "5000"), args[2]);
         }
         if (args.length >= 3 && args[0].equalsIgnoreCase("start") && args[1].equalsIgnoreCase("donate")) {
-            return filterPrefix(DEFAULT_DONATES, args[args.length - 1]);
+            List<String> pool = getConfiguredDonates();
+            if (pool.isEmpty()) {
+                pool = FALLBACK_DONATES;
+            }
+            return filterPrefix(pool, args[args.length - 1]);
         }
         return List.of();
     }
