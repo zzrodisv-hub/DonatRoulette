@@ -1,0 +1,38 @@
+# Команда выдачи валюты/баланса.
+# Доступные плейсхолдеры: %player%, %amount%
+money-reward-command: "eco give %player% %amount%"
+
+# Команда выдачи доната.
+# Доступные плейсхолдеры: %player%, %donate%
+donate-reward-command: "lp user %player% parent add %donate%"
+
+# Игрок, которому крутится рулетка при /roulette start donate ...
+# Если указан "SELF" или пусто — крутится тому, кто ввёл команду.
+default-donate-target: "SELF"
+
+# Открывать ли рулетку всем игрокам онлайн (false — только инициатору и целевому игроку)
+open-for-all-online: false
+
+# Автозакрытие GUI после выдачи награды (в тиках, 20 тиков = 1 секунда)
+auto-close-delay-ticks: 50
+
+# Множители сумм для рулетки валюты
+money-multipliers:
+  - 0.5
+  - 0.75
+  - 1.0
+  - 1.25
+  - 1.5
+  - 2.0
+
+messages:
+  prefix: "§6[§eDonatRoulette§6] §f"
+  usage: "§cИспользование: §e/roulette start <ник> <сумма>§7, §e/roulette start donate <привилегии...>§7, §e/roulette reload§7, §e/roulette cancel"
+  invalid-amount: "§cСумма должна быть положительным числом."
+  no-donates: "§cУкажите хотя бы одну привилегию после donate."
+  already-running: "§cРулетка уже запущена! Используйте §e/roulette cancel §cили дождитесь конца."
+  cancelled: "§eТекущая рулетка отменена."
+  not-running: "§cСейчас нет активной рулетки."
+  reloaded: "§aКонфигурация DonatRoulette успешно перезагружена!"
+  win-money: "§aИгрок §e%player% §aвыиграл в рулетке §6%amount%§a!"
+  win-donate: "§aИгрок §e%player% §aвыиграл привилегию §d%donate% §aв рулетке!"
